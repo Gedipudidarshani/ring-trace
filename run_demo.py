@@ -2,6 +2,7 @@
 RingTrace: Main Application Launcher & Network Server
 Starts the FastAPI application and Analyst Workspace on 0.0.0.0 so that
 ANY device (local PC, mobile phone, other laptops on Wi-Fi, or judges) can access it.
+Auto-detects available ports (8000 -> 8080 -> 8090) to prevent conflicts.
 """
 
 import sys
@@ -22,11 +23,26 @@ def get_local_ip() -> str:
         s.close()
         return ip
     except Exception:
-        return "10.221.9.185"
+        return "127.0.0.1"
+
+
+def find_available_port(preferred_ports=[8000, 8080, 8090, 8888]) -> int:
+    """Finds the first truly open port bound to 0.0.0.0."""
+    for p in preferred_ports:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind((os.environ.get("RINGTRACE_HOST", "127.0.0.1"), p))
+                return p
+        except OSError:
+            continue
+    return 8000
 
 
 def main():
-    port = int(os.environ.get("PORT", 8080))
+    # Default to loopback: this tool handles financial-crime case data and has no authentication.
+    # Opt in to LAN exposure explicitly:  RINGTRACE_HOST=0.0.0.0  (use only on a trusted network).
+    bind_host = os.environ.get("RINGTRACE_HOST", "127.0.0.1")
+    target_port = int(os.environ.get("PORT", 0)) or find_available_port()
     local_ip = get_local_ip()
 
     banner = rf"""
@@ -44,21 +60,19 @@ def main():
   * Team: Twilight (Saveetha Engineering College)
   * Track: Agentic AI / FinTech (K! Hacks 4.0)
   
-  [ACCESSIBLE ON ANY DEVICE / ANY SYSTEM]:
-  -> On This Laptop:         http://localhost:{port}
-  -> On Any Mobile / Wi-Fi:  http://{local_ip}:{port}
-  -> Interactive API Docs:   http://{local_ip}:{port}/docs
+  -> Workspace:              http://localhost:{target_port}
+  -> LAN access:             {"ENABLED  http://" + local_ip + ":" + str(target_port) if bind_host != "127.0.0.1" else "disabled (set RINGTRACE_HOST=0.0.0.0 to enable)"}
+  -> Interactive API Docs:   http://localhost:{target_port}/docs
   ========================================================================
     """
     print(banner)
-    print(f">> Server running on 0.0.0.0:{port}")
-    print(f">> Open on your phone / other laptops: http://{local_ip}:{port}")
+    print(f">> Server running on {bind_host}:{target_port}")
     print(">> Press Ctrl+C to terminate.\n")
 
     uvicorn.run(
         "backend.main:app",
-        host="0.0.0.0",
-        port=port,
+        host=bind_host,
+        port=target_port,
         log_level="info",
         reload=False
     )

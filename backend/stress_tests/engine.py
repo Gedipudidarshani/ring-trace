@@ -19,6 +19,8 @@ from backend.models.schemas import (
 )
 from backend.graph.temporal_graph import TemporalTransactionGraph, parse_iso
 from backend.graph.detectors import CandidatePatternDetector
+from backend.evidence.evidence_pack import compute_evidence_hash
+from backend.evidence.lexicon import commercial_keywords_in
 
 
 class StressTestEngine:
@@ -27,10 +29,17 @@ class StressTestEngine:
     Produces unambiguous pass/fail/challenged/sensitive findings.
     """
 
-    def __init__(self, evidence_pack: EvidencePack):
+    # Leave-one-out re-detection is O(candidates x graph); bound it for large cases.
+    MAX_SENSITIVITY_CANDIDATES = 40
+
+    def __init__(self, evidence_pack: EvidencePack, legitimacy_indicators: Optional[Dict[str, Dict[str, Any]]] = None):
         self.evidence_pack = evidence_pack
         self.tx_list = evidence_pack.transactions
-        self.tx_map = {t.transaction_id: t for t in self.tx_list}
+        # last-writer-wins is wrong for duplicated IDs; keep the first and let the test flag the rest
+        self.tx_map: Dict[str, Transaction] = {}
+        for t in self.tx_list:
+            self.tx_map.setdefault(t.transaction_id, t)
+        self.legitimacy_indicators = legitimacy_indicators or {}
 
     def run_all_stress_tests(
         self, 
@@ -59,26 +68,43 @@ class StressTestEngine:
         checked = 0
         passed = 0
 
-        # Check unique IDs in transaction dataset
-        seen_ids = set()
+        # Re-verify the frozen snapshot: recompute the SHA-256 and compare to the sealed value.
+        checked += 1
+        recomputed = compute_evidence_hash(self.evidence_pack.case_id, self.tx_list)
+        if recomputed != self.evidence_pack.provenance_hash:
+            violations.append({"type": "evidence_hash_mismatch",
+                               "detail": "Evidence pack content no longer matches its sealed SHA-256."})
+        else:
+            passed += 1
+
+        seen_ids, seen_src = set(), set()
+        currencies = {t.currency for t in self.tx_list}
+        if len(currencies) > 1:
+            violations.append({"type": "mixed_currency", "detail": f"Multiple currencies {sorted(currencies)} "
+                                                                     "in one case; amounts are not directly comparable."})
         for tx in self.tx_list:
             checked += 1
+            ok = True
             if tx.transaction_id in seen_ids:
-                violations.append({
-                    "type": "duplicate_transaction_id",
-                    "transaction_id": tx.transaction_id,
-                    "detail": "Duplicate transaction ID found in dataset."
-                })
-            else:
-                seen_ids.add(tx.transaction_id)
-                passed += 1
-
+                ok = False
+                violations.append({"type": "duplicate_transaction_id", "transaction_id": tx.transaction_id,
+                                   "detail": "Duplicate transaction ID found in dataset."})
+            seen_ids.add(tx.transaction_id)
+            if tx.source_record_id in seen_src:
+                ok = False
+                violations.append({"type": "duplicate_source_record", "transaction_id": tx.transaction_id,
+                                   "detail": f"source_record_id '{tx.source_record_id}' reused (possible double-count)."})
+            seen_src.add(tx.source_record_id)
             if tx.amount <= 0:
-                violations.append({
-                    "type": "non_positive_amount",
-                    "transaction_id": tx.transaction_id,
-                    "detail": f"Amount {tx.amount} is non-positive."
-                })
+                ok = False
+                violations.append({"type": "non_positive_amount", "transaction_id": tx.transaction_id,
+                                   "detail": f"Amount {tx.amount} is non-positive."})
+            if tx.source_account == tx.destination_account:
+                ok = False
+                violations.append({"type": "self_transfer", "transaction_id": tx.transaction_id,
+                                   "detail": "Source and destination are the same account."})
+            if ok:
+                passed += 1
 
         # Check claim citations against source IDs
         all_claims = prosecutor_claims + defender_claims
@@ -124,32 +150,33 @@ class StressTestEngine:
         checked = 0
         passed = 0
 
-        # Validate time ordering on all computed graph paths
+        # (a) Path re-check (kept as a regression guard on the path builder)
         for p in self.evidence_pack.paths:
             checked += 1
             path_txs = [self.tx_map[tid] for tid in p.transaction_ids if tid in self.tx_map]
-            
-            is_valid_order = True
-            for i in range(len(path_txs) - 1):
-                t1 = parse_iso(path_txs[i].timestamp)
-                t2 = parse_iso(path_txs[i+1].timestamp)
-                if t2 < t1:
-                    is_valid_order = False
-                    violations.append({
-                        "path_id": p.path_id,
-                        "violating_tx_pair": [path_txs[i].transaction_id, path_txs[i+1].transaction_id],
-                        "timestamps": [path_txs[i].timestamp, path_txs[i+1].timestamp],
-                        "detail": "Path involves backwards time travel / chronological violation."
-                    })
-                    break
-            
-            if is_valid_order:
+            if all(parse_iso(a.timestamp) <= parse_iso(b.timestamp) for a, b in zip(path_txs, path_txs[1:])):
                 passed += 1
+            else:
+                violations.append({"path_id": p.path_id, "detail": "Path involves a chronological violation."})
+
+        # (b) The check that can actually fail: flow-of-funds causality on RAW records.
+        graph = TemporalTransactionGraph(self.tx_list)
+        anomalies = graph.find_ordering_anomalies()
+        checked += len(graph.nodes)
+        passed += len(graph.nodes) - len({a["account"] for a in anomalies})
+        for a in anomalies:
+            violations.append({
+                "type": "outflow_precedes_matching_inflow",
+                "account": a["account"],
+                "violating_tx_pair": [a["outflow_tx"], a["inflow_tx"]],
+                "timestamps": [a["outflow_time"], a["inflow_time"]],
+                "detail": a["detail"] + " Either the timestamp is corrupt or the account held a prior balance."
+            })
 
         status = "PASSED" if not violations else "FAILED"
         findings = [
-            f"Validated temporal sequence across {len(self.evidence_pack.paths)} directed paths.",
-            "Time consistency verified: no retrocausal transfers detected." if not violations else f"Detected {len(violations)} impossible temporal sequences."
+            f"Validated {len(self.evidence_pack.paths)} derived paths and flow-of-funds causality on {len(graph.nodes)} accounts.",
+            "Time consistency verified: no outflow precedes its matching inflow." if not violations else f"Detected {len(violations)} chronological anomalies in the raw records."
         ]
 
         return StressTestResult(
@@ -178,7 +205,8 @@ class StressTestEngine:
         
         findings = []
         if has_suspicious:
-            findings.append("Suspicious hypothesis constructed: cites rapid transit and circular patterns.")
+            kinds = sorted({p.pattern_type for p in self.evidence_pack.patterns}) or ["none"]
+            findings.append(f"Suspicious hypothesis constructed from detected indicators: {', '.join(kinds)}.")
         else:
             findings.append("Missing suspicious hypothesis formulation.")
 
@@ -214,32 +242,30 @@ class StressTestEngine:
         contradictions = []
         unknowns = list(self.evidence_pack.missing_fields)
 
-        # Check for recurring fixed payments or business payroll indicators
-        amounts = [t.amount for t in self.tx_list]
-        amount_counts = {}
-        for amt in amounts:
-            amount_counts[amt] = amount_counts.get(amt, 0) + 1
-
-        recurring_amounts = [amt for amt, count in amount_counts.items() if count >= 2]
-        if recurring_amounts:
+        # Contradictions are the Defender's computed legitimacy indicators (payer-anchored batches,
+        # word-boundary commercial memos, funding reconciliation). A repeated amount between two
+        # unrelated accounts no longer counts.
+        ind = self.legitimacy_indicators
+        batch = (ind.get("recurring_batch") or {}).get("evidence")
+        if (ind.get("recurring_batch") or {}).get("present") and batch:
             contradictions.append(
-                f"Fixed recurring amount detected: {recurring_amounts[0]} appears {amount_counts[recurring_amounts[0]]} times. "
-                "Matches recurring commercial vendor payment or structured disbursement profile."
+                f"Fixed recurring amount: '{batch['anchor_account']}' paid {batch['amount']:,.0f} to "
+                f"{batch['distinct_counterparties']} distinct payees. Matches a recurring commercial payment profile."
             )
-
-        # Check narrative memos for legitimate commercial tags
-        memos = [t.narrative_memo for t in self.tx_list if t.narrative_memo]
-        commercial_keywords = ["invoice", "payroll", "salary", "vendor", "dividend", "rent"]
-        found_keywords = []
-        for m in memos:
-            for kw in commercial_keywords:
-                if kw in m.lower():
-                    found_keywords.append(kw)
-        
-        if found_keywords:
+        memo_ev = (ind.get("commercial_memos") or {}).get("evidence") or {}
+        if (ind.get("commercial_memos") or {}).get("present"):
+            kws = sorted({k for t in self.tx_list for k in commercial_keywords_in(t.narrative_memo)})
             contradictions.append(
-                f"Source memos contain commercial identifiers: {list(set(found_keywords))}. "
-                "Weakens pure money-mule hypothesis without further customer profiling."
+                f"{memo_ev.get('share', 0):.0%} of batch memos carry commercial identifiers {kws}. "
+                "Weakens a pure money-mule hypothesis without further customer profiling."
+            )
+        if (ind.get("funding_reconciles") or {}).get("present"):
+            contradictions.append(
+                "Hub inflow equals disbursed total (within 1%): a funded, reconciled batch rather than a free-form pass-through."
+            )
+        if (ind.get("operating_retention") or {}).get("present"):
+            contradictions.append(
+                f"Account(s) {ind['operating_retention']['evidence']} retain >25% of inflow, unlike a pure conduit."
             )
 
         status = "CHALLENGED" if contradictions else "PASSED"
@@ -262,83 +288,79 @@ class StressTestEngine:
 
     def test_pivotal_evidence_sensitivity(self) -> StressTestResult:
         """
-        Stress Test 5: Pivotal-Evidence Sensitivity (Core Innovation)
-        Identifies the pivotal transaction in the primary flagged pattern.
-        Performs a controlled exclusion simulation and measures the delta on graph topology.
-        Discloses whether the suspicious case collapses if that single transaction is excluded.
+        Stress Test 5: Pivotal-Evidence Sensitivity (leave-one-out).
+
+        For every transaction that supports a detected pattern, remove it, re-run the FULL
+        detector suite and record which patterns disappear. The case is FRAGILE only if some
+        single transaction is the sole support of the entire alert (removing it leaves no
+        pattern at all). Removing one edge of a cycle always breaks that cycle, so judging
+        fragility by the primary pattern alone (the earlier design) flagged every ring as fragile
+        even when independent layering/pass-through evidence survived.
         """
         patterns = self.evidence_pack.patterns
         if not patterns:
             return StressTestResult(
-                test_id="ST-005",
-                test_name="pivotal_evidence_sensitivity",
-                status="PASSED",
-                description="Controlled sensitivity test: evaluated case dependency on pivotal evidence.",
-                checked_count=1,
-                passed_count=1,
-                failed_count=0,
-                findings=["No high-severity flow patterns flagged. Sensitivity test not applicable."],
-                pivotal_transaction_id=None,
-                sensitivity_impact={"is_fragile": False}
-            )
+                test_id="ST-005", test_name="pivotal_evidence_sensitivity", status="PASSED",
+                description="Leave-one-out diagnostic of case dependency on any single transaction.",
+                checked_count=0, passed_count=0, failed_count=0,
+                findings=["No patterns detected; sensitivity test not applicable."],
+                pivotal_transaction_id=None, sensitivity_impact={"is_case_fragile": False, "sole_support_transactions": []})
 
-        # Select primary pattern (e.g. cycle or top layering chain)
-        primary_pattern = patterns[0]
-        involved_txs = primary_pattern.involved_transactions
+        supporting = []
+        for p in patterns:
+            for tid in p.involved_transactions:
+                if tid in self.tx_map and tid not in supporting:
+                    supporting.append(tid)
+        capped = len(supporting) > self.MAX_SENSITIVITY_CANDIDATES
+        candidates = sorted(supporting, key=lambda t: self.tx_map[t].amount, reverse=True)[: self.MAX_SENSITIVITY_CANDIDATES]
 
-        if not involved_txs:
-            pivotal_tx_id = self.tx_list[0].transaction_id if self.tx_list else "TX-NONE"
-        else:
-            # Pivotal transaction is the highest value or bridge transaction in the pattern
-            pattern_tx_objs = [self.tx_map[tid] for tid in involved_txs if tid in self.tx_map]
-            pattern_tx_objs.sort(key=lambda x: x.amount, reverse=True)
-            pivotal_tx_id = pattern_tx_objs[0].transaction_id
+        orig_ids = {p.pattern_id for p in patterns}
+        orig_types = [p.pattern_type for p in patterns]
+        impacts = []
+        for tid in candidates:
+            rest = [t for t in self.tx_list if t.transaction_id != tid]
+            new = CandidatePatternDetector(TemporalTransactionGraph(rest)).detect_all_patterns()
+            new_types = [p.pattern_type for p in new]
+            lost_types = sorted({t for t in orig_types if t not in new_types})
+            impacts.append({"tx": tid, "patterns_remaining": len(new), "types_lost": lost_types,
+                            "alert_collapses": len(new) == 0,
+                            "cycle_broken": "cycle_ring" in orig_types and "cycle_ring" not in new_types})
 
-        pivotal_tx = self.tx_map[pivotal_tx_id]
-
-        # Simulating removal of pivotal_tx_id
-        perturbed_txs = [t for t in self.tx_list if t.transaction_id != pivotal_tx_id]
-        perturbed_graph = TemporalTransactionGraph(perturbed_txs)
-        perturbed_detector = CandidatePatternDetector(perturbed_graph)
-        perturbed_patterns = perturbed_detector.detect_all_patterns()
-
-        # Check impact
-        orig_cyc_count = len([p for p in patterns if p.pattern_type == "cycle_ring"])
-        new_cyc_count = len([p for p in perturbed_patterns if p.pattern_type == "cycle_ring"])
-        
-        orig_lay_count = len([p for p in patterns if p.pattern_type == "multi_hop_layering"])
-        new_lay_count = len([p for p in perturbed_patterns if p.pattern_type == "multi_hop_layering"])
-
-        cycle_broken = (orig_cyc_count > 0 and new_cyc_count == 0)
-        layering_shortened = (orig_lay_count > 0 and new_lay_count < orig_lay_count)
-        is_fragile = cycle_broken or layering_shortened
+        sole = [i["tx"] for i in impacts if i["alert_collapses"]]
+        is_fragile = bool(sole)
+        most = max(impacts, key=lambda i: (len(i["types_lost"]), -i["patterns_remaining"], self.tx_map[i["tx"]].amount))
+        pivotal_id = sole[0] if sole else most["tx"]
+        pivotal_tx = self.tx_map[pivotal_id]
+        piv = next(i for i in impacts if i["tx"] == pivotal_id)
+        survived = min(i["patterns_remaining"] for i in impacts)
 
         sensitivity_details = {
-            "pivotal_transaction_id": pivotal_tx_id,
+            "pivotal_transaction_id": pivotal_id,
             "amount": pivotal_tx.amount,
             "currency": pivotal_tx.currency,
             "source_account": pivotal_tx.source_account,
             "destination_account": pivotal_tx.destination_account,
-            "cycle_broken_on_removal": cycle_broken,
-            "layering_chain_impact": "collapsed" if layering_shortened else "sustained",
-            "is_case_fragile": is_fragile
+            "cycle_broken_on_removal": piv["cycle_broken"],
+            "layering_chain_impact": "collapsed" if is_fragile else "sustained",
+            "pattern_types_lost_on_removal": piv["types_lost"],
+            "min_patterns_surviving_any_single_removal": survived,
+            "sole_support_transactions": sole,
+            "candidates_tested": len(candidates),
+            "candidates_truncated": capped,
+            "is_case_fragile": is_fragile,
         }
-
         findings = [
-            f"Pivotal transaction identified: '{pivotal_tx_id}' ({pivotal_tx.amount} {pivotal_tx.currency} from '{pivotal_tx.source_account}' to '{pivotal_tx.destination_account}').",
-            f"Diagnostic exclusion simulation: If '{pivotal_tx_id}' is excluded, primary pattern '{primary_pattern.pattern_type}' is {'COMPLETELY BROKEN' if is_fragile else 'STABLE'}.",
-            f"Case Fragility Assessment: {'HIGH DEPENDENCY ON SINGLE PIVOTAL TRANSACTION — Case narrative is sensitive.' if is_fragile else 'ROBUST — Pattern persists across multiple independent flow paths.'}"
+            f"Leave-one-out over {len(candidates)} supporting transaction(s){' (truncated to top by amount)' if capped else ''}; "
+            f"{len(orig_ids)} patterns in the full case.",
+            (f"Most influential transaction: '{pivotal_id}' ({pivotal_tx.amount:,.0f} {pivotal_tx.currency}); removing it "
+             f"eliminates pattern type(s) {piv['types_lost'] or 'none'} and leaves {piv['patterns_remaining']} pattern(s)."),
+            ("FRAGILE: removing " + ", ".join(sole) + " alone leaves no pattern. The alert rests on a single transaction."
+             if is_fragile else
+             f"ROBUST: no single transaction is the sole support; at least {survived} independent pattern(s) survive any one removal."),
         ]
-
         return StressTestResult(
-            test_id="ST-005",
-            test_name="pivotal_evidence_sensitivity",
+            test_id="ST-005", test_name="pivotal_evidence_sensitivity",
             status="SENSITIVE" if is_fragile else "PASSED",
-            description="Controlled diagnostic: excludes pivotal bridge transaction to measure narrative fragility.",
-            checked_count=len(self.tx_list),
-            passed_count=len(self.tx_list) - 1,
-            failed_count=1 if is_fragile else 0,
-            findings=findings,
-            pivotal_transaction_id=pivotal_tx_id,
-            sensitivity_impact=sensitivity_details
-        )
+            description="Leave-one-out diagnostic: does the alert survive the loss of any single supporting transaction?",
+            checked_count=len(candidates), passed_count=len(candidates) - len(sole), failed_count=len(sole),
+            findings=findings, pivotal_transaction_id=pivotal_id, sensitivity_impact=sensitivity_details)

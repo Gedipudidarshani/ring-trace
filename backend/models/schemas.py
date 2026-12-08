@@ -3,9 +3,10 @@ RingTrace: Pydantic Data Contracts and Canonical Schemas
 Strict data contracts for transactions, evidence packs, claims, stress tests, and CERP.
 """
 
+import math
 from typing import List, Dict, Any, Optional
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Transaction(BaseModel):
@@ -21,6 +22,24 @@ class Transaction(BaseModel):
     narrative_memo: Optional[str] = None
     is_planted_defect: bool = False
     defect_description: Optional[str] = None
+
+    @field_validator("timestamp")
+    @classmethod
+    def _timestamp_must_parse(cls, v: str) -> str:
+        try:
+            datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError(f"timestamp must be ISO-8601, got '{v}'") from exc
+        return v
+
+    @field_validator("amount")
+    @classmethod
+    def _amount_must_be_finite(cls, v: float) -> float:
+        # Negative / zero amounts are intentionally ACCEPTED here: they are data-quality
+        # defects that the Provenance stress test must detect and report, not hide.
+        if not math.isfinite(v):
+            raise ValueError("amount must be a finite number")
+        return v
 
 
 class AccountNode(BaseModel):
@@ -84,6 +103,7 @@ class StructuredClaim(BaseModel):
     counter_evidence_ids: List[str] = Field(default_factory=list)
     confidence_label: str = "provisional"  # provisional, verified, challenged, unverified
     unknowns: List[str] = Field(default_factory=list)
+    targeted_evidence_requests: List[str] = Field(default_factory=list)  # TEAR: Exact document requests
     is_interpretation: bool = False  # False = factual statement; True = subjective interpretation
     validation_status: str = "pending"  # pending, verified, rejected, flagged
     rejection_reason: Optional[str] = None
@@ -137,6 +157,7 @@ class CERPReport(BaseModel):
     
     contradictions: List[str] = Field(default_factory=list)
     missing_context_unknowns: List[str] = Field(default_factory=list)
+    targeted_evidence_requests: List[str] = Field(default_factory=list)  # TEAR: Actionable compliance inquiries
     
     pivotal_dependency: Optional[str] = None
     sensitivity_result: str
@@ -158,6 +179,8 @@ class AuditEvent(BaseModel):
     actor: str  # system, planner, prosecutor, defender, stress_engine, reconciler, analyst
     action: str
     details: Dict[str, Any] = Field(default_factory=dict)
+    prev_hash: str = ""   # SHA-256 of the previous event (hash chain => tamper-evident)
+    event_hash: str = ""
 
 
 class InvestigationRunResult(BaseModel):

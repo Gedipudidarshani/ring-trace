@@ -109,6 +109,7 @@ function resetInvestigationViews() {
     document.getElementById("descSens").textContent = "Exclusion test identifies if conclusion relies heavily on a single bridge transaction.";
 
     document.getElementById("unknownsListText").textContent = "Run investigation to catalog unverified contextual fields.";
+    document.getElementById("tearListText").textContent = "Run investigation to generate discriminating document inquiries.";
     document.getElementById("prosecutorClaimsList").innerHTML = '<div class="empty-state">Click "Run Adversarial Investigation" to start...</div>';
     document.getElementById("defenderClaimsList").innerHTML = '<div class="empty-state">Click "Run Adversarial Investigation" to start...</div>';
     document.getElementById("rejectionsContainer").style.display = "none";
@@ -355,6 +356,16 @@ function updateCerpCards(cerp, stressTests) {
     // Unknowns
     document.getElementById("unknownsListText").textContent = cerp.missing_context_unknowns.join(", ");
 
+    // Targeted Evidence Acquisition Requests (TEAR)
+    const tearContainer = document.getElementById("tearListText");
+    if (cerp.targeted_evidence_requests && cerp.targeted_evidence_requests.length > 0) {
+        tearContainer.innerHTML = "<ul style='margin-left: 16px; margin-top: 4px;'>" + 
+            cerp.targeted_evidence_requests.map(r => `<li style='margin-bottom: 3px;'>${r}</li>`).join("") + 
+            "</ul>";
+    } else {
+        tearContainer.textContent = "No additional discriminating documents required.";
+    }
+
     // 5. Sensitivity
     const badgeSens = document.getElementById("badgeSens");
     const isSens = cerp.sensitivity_result.includes("SENSITIVE");
@@ -375,13 +386,21 @@ function renderClaims(claims, containerId, role) {
     claims.forEach(c => {
         const box = document.createElement("div");
         box.className = "claim-box";
+        let tearHtml = "";
+        if (c.targeted_evidence_requests && c.targeted_evidence_requests.length > 0) {
+            tearHtml = `<div style="margin-top: 6px; padding: 4px 8px; background: rgba(56, 189, 248, 0.1); border-left: 2px solid var(--accent-blue); font-size: 10px; color: #bae6fd;">
+                <strong>Document Demand:</strong> ${c.targeted_evidence_requests[0]}
+            </div>`;
+        }
+
         box.innerHTML = `
             <div class="claim-header">
                 <span><strong>${c.claim_id}</strong> (${c.claim_type})</span>
                 <span class="badge ${c.is_interpretation ? "badge-info" : "badge-passed"}">${c.is_interpretation ? "Interpretation" : "Verified Fact"}</span>
             </div>
             <div class="claim-text">${c.statement}</div>
-            <div class="claim-citations">Citations: ${c.transaction_ids.length > 0 ? c.transaction_ids.join(", ") : "None (Tool Query)"}</div>
+            <div class="claim-citations">Citations: ${c.transaction_ids.length > 0 ? c.transaction_ids.join(", ") : "None (Intrinsic Graph Tool)"}</div>
+            ${tearHtml}
         `;
         container.appendChild(box);
     });
@@ -487,6 +506,27 @@ async function openBenchmarkModal() {
             `;
             tbody.appendChild(tr);
         });
+
+        // Methodology, validator red-team, and the failures — shown, not hidden.
+        const notes = document.getElementById("benchmarkNotes");
+        notes.innerHTML = "";
+        const add = (label, text) => {
+            const li = document.createElement("li");
+            const b = document.createElement("strong");
+            b.textContent = label + " ";
+            li.appendChild(b);
+            li.appendChild(document.createTextNode(text));
+            notes.appendChild(li);
+        };
+        const s = data.suite;
+        add("Suite:", `${data.cases_evaluated} labelled cases (${s.presets} curated + ${s.synthetic} seeded synthetic, seed ${s.seed}); labels: ${JSON.stringify(s.label_counts)}.`);
+        add("Method:", data.methodology);
+        const rt = data.validator_redteam;
+        add("Validator red-team:", `${rt.overall_attack_catch_rate} of injected bad claims rejected (fabricated IDs, retrocausal order, intent-as-fact); false-reject rate on genuine claims in clean cases: ${rt.false_reject_rate_on_clean_case_claims}.`);
+        const misses = {};
+        data.ringtrace_misclassified.forEach(m => { misses[m.archetype] = (misses[m.archetype] || 0) + 1; });
+        const missText = Object.keys(misses).map(k => `${k} ×${misses[k]}`).join(", ") || "none";
+        add("Known RingTrace misses:", `${missText}. See README "Limitations".`);
 
     } catch (err) {
         console.error("Failed to load benchmark:", err);

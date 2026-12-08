@@ -61,5 +61,55 @@ class TestTemporalGraph(unittest.TestCase):
         self.assertEqual(fan_outs[0].metrics["distributor_account"], "ACC-PAYROLL-DISBURSE")
 
 
+class TestGraphCorrectness(unittest.TestCase):
+    """Regression tests for bugs found in the v1.0 audit."""
+
+    @staticmethod
+    def _tx(i, s_, d, amt, ts, memo=None):
+        return Transaction(transaction_id=f"T{i}", timestamp=ts, source_account=s_, destination_account=d,
+                           amount=amt, source_record_id=f"S{i}", narrative_memo=memo)
+
+    def test_lexicon_uses_word_boundaries(self):
+        from backend.evidence.lexicon import commercial_keywords_in
+        self.assertEqual(commercial_keywords_in("apparent current transparent parent"), [])  # 'rent' inside words
+        self.assertEqual(commercial_keywords_in("Monthly RENT and Salary"), ["rent", "salary"])
+        self.assertEqual(commercial_keywords_in("Settlement trf"), [])  # mule cover text, not evidence
+
+    def test_endpoints_carry_no_retention_signal(self):
+        g = TemporalTransactionGraph(get_case_payroll_false_positive())
+        self.assertEqual(g.compute_account_retention("ACC-CORP-PARENT")["classification"], "endpoint")
+        self.assertEqual(g.compute_account_retention("ACC-EMP-101")["classification"], "endpoint")
+
+    def test_recurrence_requires_a_common_counterparty(self):
+        txs = [self._tx(1, "A", "B", 5000, "2026-11-01T10:00:00Z"), self._tx(2, "C", "D", 5000, "2026-11-02T10:00:00Z")]
+        self.assertEqual(TemporalTransactionGraph(txs).detect_amount_clustering(), [])  # unrelated same amount
+
+    def test_fan_in_window_is_enforced(self):
+        spread = [self._tx(i, f"S{i}", "HUB", 1000 + i, f"2026-11-{1 + 3 * i:02d}T10:00:00Z") for i in range(4)]  # every 3 days
+        self.assertEqual(CandidatePatternDetector(TemporalTransactionGraph(spread)).detect_fan_in(), [])
+        burst = [self._tx(i, f"S{i}", "HUB", 1000 + i, f"2026-11-01T1{i}:00:00Z") for i in range(4)]
+        self.assertEqual(len(CandidatePatternDetector(TemporalTransactionGraph(burst)).detect_fan_in()), 1)
+
+    def test_layering_requires_value_conservation(self):
+        unrelated = [self._tx(1, "A", "B", 900000, "2026-11-01T08:00:00Z"),
+                     self._tx(2, "B", "C", 1200, "2026-11-01T09:00:00Z"),
+                     self._tx(3, "C", "D", 700000, "2026-11-01T10:00:00Z")]
+        pats = CandidatePatternDetector(TemporalTransactionGraph(unrelated)).detect_layering_chains()
+        self.assertEqual(pats, [])
+
+    def test_slow_chain_is_still_detected(self):
+        txs = [self._tx(i, f"A{i}", f"A{i + 1}", 100000 - i * 500, f"2026-11-{1 + i * 2:02d}T08:00:00Z") for i in range(5)]
+        pats = CandidatePatternDetector(TemporalTransactionGraph(txs)).detect_layering_chains()
+        self.assertTrue(pats and pats[0].metrics["time_scale"] == "slow")
+
+    def test_malformed_input_is_rejected_at_the_schema(self):
+        with self.assertRaises(ValueError):
+            Transaction(transaction_id="X", timestamp="not-a-date", source_account="A", destination_account="B",
+                        amount=1.0, source_record_id="S")
+        with self.assertRaises(ValueError):
+            Transaction(transaction_id="X", timestamp="2026-11-01T00:00:00Z", source_account="A",
+                        destination_account="B", amount=float("nan"), source_record_id="S")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -472,17 +472,21 @@ must be structured and checked
 
 ## Agent 3 --- Defender / Alternative-Hypothesis Challenger
 
-**Purpose:** Actively attempt to weaken the suspicious hypothesis.
+**Purpose:** Actively challenge the suspicious hypothesis by analyzing intrinsic transaction graph patterns and formulating targeted evidence requests.
 
-Tasks: - Generate relevant alternative hypotheses - Search for
-supporting data through permitted tools - Test whether a legitimate
-explanation fits observed facts - Identify contradictions and evidence
-gaps - Recommend discriminating evidence
+Tasks:
+- Execute read-only tools to detect **Intrinsic Graph Evidence**:
+  * Exact-amount clustering and periodicity (scheduled corporate payroll, EMI, rent, retainers)
+  * Flow reciprocity (two-way commercial trade vs. 100% unidirectional mule conduits)
+  * Balance and capital retention dynamics (operating capital vs. zero-balance pass-through conduits)
+  * Commercial keyword markers in remittance memos
+- When extrinsic real-world context (tax invoices, physical KYC, incorporation records) is absent, formulate **Targeted Evidence Acquisition Requests (TEAR)** specifying the exact discriminating documents compliance must request.
+- Identify contradictions and flow patterns inconsistent with criminal intent.
 
-Guardrails: - Do not fabricate salary, occupation, business, customer
-intent, or other profile context - A plausible alternative is not
-automatically evidence of innocence - Defender performance is judged on
-relevance and evidence quality, not number of alternatives
+Guardrails:
+- Do not fabricate salary, occupation, business, customer intent, or other profile context.
+- When extrinsic context is missing, output a falsifiable document request—never an unverified speculative excuse.
+- Defender performance is judged on structural relevance, grounded tool evidence, and targeted inquiry precision—not number of alternatives.
 
 ## Agent 4 --- Reconciliation Agent
 
@@ -1077,11 +1081,11 @@ RingTrace converts a suspicious-transaction alert into an evidence-tested invest
 
 1. **Evidence pack:** Load transaction records, construct a time-aware account graph, identify candidate flow patterns such as multi-hop chains, cycles, fan-in, fan-out and rapid pass-through, and create a traceable case snapshot. Transaction totals, hop counts and graph properties are computed by code.
 2. **Prosecutor agent:** Builds a suspicious-activity hypothesis as structured, testable claims linked to specific transaction records.
-3. **Defender agent:** Challenges the hypothesis by querying available case data for plausible alternative patterns, such as recurring payments or business payouts. It must cite retrieved records and cannot invent customer or business information.
+3. **Defender agent:** Challenges the suspicious hypothesis using read-only tools against **intrinsic transaction graph evidence** (exact-amount clustering, temporal periodicity, flow reciprocity and capital retention). When extrinsic context (invoices, corporate registry) is unavailable, it generates **Targeted Evidence Acquisition Requests (TEAR)** specifying the exact discriminating documents needed, preventing hallucinated excuses.
 4. **Evidence stress tests:** Deterministic checks verify transaction references, amounts, chronology, graph-path consistency, contradictions, missing fields and sensitivity to pivotal evidence.
 5. **Reconciler:** Combines supported claims, counter-evidence and unresolved gaps without forcing a definitive verdict.
 6. **Claim validator:** Rejects claims that cite nonexistent records or fail defined data-consistency checks. It does not claim to verify intent or legal conclusions.
-7. **Case Evidence Robustness Profile (CERP):** Produces a concise report showing verified facts, supporting evidence, counter-evidence, contradictions, unknowns, provenance status and pivotal-evidence dependencies.
+7. **Case Evidence Robustness Profile (CERP):** Produces a concise report showing verified facts, supporting evidence, counter-evidence, contradictions, unknowns, Targeted Evidence Acquisition Requests (TEAR), provenance status and pivotal-evidence dependencies.
 8. **Human review:** The analyst reviews, edits, accepts or rejects the system's recommendations. RingTrace does not autonomously freeze accounts or file regulatory reports.
 
 ## 20.7 Example
@@ -1098,19 +1102,24 @@ The resulting report distinguishes verified observations, a challenged interpret
 
 Existing research explores agentic AML reporting, evidence-grounded investigation and counterfactual explanation. RingTrace does not claim that multiple agents or evidence citations are new by themselves.
 
-Its proposed contribution is a bounded, case-level evidence stress-testing workflow that combines time-aware transaction paths, competing hypotheses, deterministic claim validation, contradiction and missing-context analysis, and pivotal-evidence sensitivity reporting. We will evaluate whether this combination improves investigation quality compared with detector-only and single-agent approaches under matched conditions. This is a proposed contribution that must be demonstrated experimentally, not a claim of being the first system to use any individual component.
+Its proposed contribution is a bounded, case-level evidence stress-testing workflow that combines time-aware transaction paths, competing hypotheses grounded in intrinsic graph properties, deterministic claim validation, contradiction and missing-context analysis, Targeted Evidence Acquisition Requests (TEAR), and pivotal-evidence sensitivity reporting. We evaluate whether this combination mitigates false-positive escalations on commercial structures and improves post-alert triage quality compared with detector-only and single-agent approaches under matched conditions.
 
 ## 20.9 How we will prove it works
 
-We will evaluate RingTrace using synthetic AML transaction scenarios with known ground truth and deliberately introduced defects, including incorrect amounts, impossible timestamps, fabricated transaction IDs and missing contextual information.
+We evaluate RingTrace using synthetic AML transaction scenarios with known ground truth and deliberately introduced defects (incorrect amounts, impossible timestamps, fabricated transaction IDs) alongside complex legitimate business patterns (corporate payroll fan-out, periodic disbursements).
 
-We will compare three approaches using the same cases and comparable evidence and tool budgets:
+We compare three approaches using the same cases and matched tool budgets:
 
 - **A. Detector only:** Identifies suspicious transaction patterns without agent-based investigation.
-- **B. Single-agent investigator:** Uses one AI investigator with access to the same evidence and validation tools.
-- **C. RingTrace:** Uses bounded Prosecutor–Defender investigation, deterministic stress tests, reconciliation and claim validation.
+- **B. Single-agent investigator:** Uses one AI investigator prone to confirmation bias and ungrounded narrative assumptions.
+- **C. RingTrace:** Uses bounded Prosecutor–Defender investigation with intrinsic graph tools, deterministic stress tests, TEAR generation, reconciliation and claim validation.
 
-Evaluation metrics include planted-defect detection rate by defect type, unsupported-claim rejection rate, citation validity, evidence-gap identification, counter-hypothesis coverage, pivotal-evidence sensitivity disclosure, false-positive defect flags, investigation time and tool cost. We will report results transparently, including cases where RingTrace does not outperform the baselines. Defect-detection metrics will be reported separately from investigative-reasoning quality.
+Evaluation metrics include:
+1. **Commercial False-Positive Mitigation Rate:** Successful recognition of periodic salary/vendor structures vs wrongful escalation.
+2. **Targeted Evidence Acquisition Rate:** Formulation of exact, falsifiable document requirements for missing context.
+3. **Planted-Defect & Hallucination Rejection Rate:** Deterministic catching of corrupted amounts, retroactive timestamps, and fabricated citations.
+4. **Pivotal-Evidence Sensitivity Disclosure:** Accurate identification of fragile single-bridge transaction dependencies.
+5. **Investigation Time and Tool Efficiency:** Useful queries vs redundant agent calls.
 
 ## 20.10 Tech stack
 

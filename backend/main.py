@@ -5,15 +5,16 @@ bounded investigation execution, deterministic stress testing, CERP reporting,
 and human analyst review.
 """
 
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Literal
 from datetime import datetime, timezone
+from functools import lru_cache
 import os
 
 from fastapi import FastAPI, HTTPException, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.models.schemas import (
     Transaction,
@@ -28,21 +29,27 @@ from backend.agents.orchestrator import InvestigationOrchestrator
 from backend.graph.temporal_graph import TemporalTransactionGraph
 from backend.graph.detectors import CandidatePatternDetector
 from backend.evaluation.benchmark import BenchmarkRunner
+from backend.audit import append_event, verify_chain
 
 app = FastAPI(
     title="RingTrace API",
     description="Evidence-Grounded Financial Crime Investigation with Adversarial Case Stress-Testing",
-    version="1.0.0"
+    version="1.1.0"
 )
 
-# Enable CORS for local development
+# CORS: the UI is served same-origin, so cross-origin access is off unless explicitly configured.
+# (The previous `allow_origins=["*"]` + `allow_credentials=True` combination is invalid per the CORS
+# spec and would be a credential-leak risk if auth were ever added.)
+_origins = [o.strip() for o in os.environ.get("RINGTRACE_CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
+
+MAX_TRANSACTIONS_PER_CASE = 5000  # path/cycle enumeration is super-linear; bound the input
 
 # In-memory case storage for prototype
 CASE_DATABASE: Dict[str, Dict[str, Any]] = {}
@@ -69,16 +76,16 @@ initialize_preset_cases()
 
 # Request Schemas
 class CreateCaseRequest(BaseModel):
-    case_id: str
-    title: str
-    description: str
-    transactions: List[Transaction]
+    case_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    transactions: List[Transaction] = Field(min_length=1, max_length=MAX_TRANSACTIONS_PER_CASE)
 
 
 class HumanReviewRequest(BaseModel):
-    decision: str  # ESCALATED_TO_FIU, CLOSED_FALSE_POSITIVE, INFORMATION_REQUESTED, ESCALATED_SENIOR_ANALYST
-    analyst_name: str
-    analyst_notes: str
+    decision: Literal["ESCALATED_TO_FIU", "CLOSED_FALSE_POSITIVE", "INFORMATION_REQUESTED", "ESCALATED_SENIOR_ANALYST"]
+    analyst_name: str = Field(min_length=1, max_length=100)
+    analyst_notes: str = Field(default="", max_length=5000)
 
 
 # Endpoints
@@ -87,7 +94,7 @@ def health_check():
     return {
         "status": "healthy",
         "service": "RingTrace Post-Alert Investigation Engine",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
@@ -245,6 +252,15 @@ def get_case_audit(case_id: str):
     return INVESTIGATION_RESULTS[case_id].audit_events
 
 
+@app.get("/api/cases/{case_id}/audit/verify")
+def verify_case_audit(case_id: str):
+    """Recomputes the audit hash chain; any edited, removed or reordered event makes it fail."""
+    if case_id not in INVESTIGATION_RESULTS:
+        raise HTTPException(status_code=404, detail="Investigation has not been run for this case yet.")
+    trail = INVESTIGATION_RESULTS[case_id].audit_events
+    return {"case_id": case_id, "events": len(trail), "chain_intact": verify_chain(trail)}
+
+
 @app.post("/api/cases/{case_id}/review")
 def record_human_review(case_id: str, payload: HumanReviewRequest):
     """Records human compliance analyst determination."""
@@ -262,8 +278,9 @@ def record_human_review(case_id: str, payload: HumanReviewRequest):
 
     # Log to audit trail if investigation exists
     if case_id in INVESTIGATION_RESULTS:
-        INVESTIGATION_RESULTS[case_id].audit_events.append(AuditEvent(
-            event_id=f"AUDIT-REV-{len(INVESTIGATION_RESULTS[case_id].audit_events)+1:03d}",
+        trail = INVESTIGATION_RESULTS[case_id].audit_events
+        append_event(trail, AuditEvent(
+            event_id=f"AUDIT-REV-{len(trail)+1:03d}",
             case_id=case_id,
             timestamp=review_record["timestamp"],
             actor=f"analyst:{payload.analyst_name}",
@@ -291,6 +308,8 @@ def simulate_perturbation(case_id: str, excluded_tx_id: str = Body(..., embed=Tr
         raise HTTPException(status_code=404, detail="Case not found.")
 
     all_txs = CASE_DATABASE[case_id]["transactions"]
+    if excluded_tx_id not in {t.transaction_id for t in all_txs}:
+        raise HTTPException(status_code=404, detail=f"Transaction '{excluded_tx_id}' is not part of case '{case_id}'.")
     remaining_txs = [t for t in all_txs if t.transaction_id != excluded_tx_id]
 
     graph_orig = TemporalTransactionGraph(all_txs)
@@ -313,10 +332,18 @@ def simulate_perturbation(case_id: str, excluded_tx_id: str = Body(..., embed=Tr
     }
 
 
+@lru_cache(maxsize=8)
+def _cached_benchmark(seed: int):
+    return BenchmarkRunner.run_all_baselines(seed=seed)
+
+
 @app.get("/api/benchmark/run")
-def run_benchmark():
-    """Runs the 3-arm comparative evaluation benchmark against planted defects."""
-    return BenchmarkRunner.run_all_baselines()
+def run_benchmark(seed: int = 42):
+    """
+    Runs the measured 3-arm benchmark on the labelled suite (presets + seeded synthetic cases,
+    including adversarial ones). Deterministic per seed, so results are cached.
+    """
+    return _cached_benchmark(seed)
 
 
 # Static file serving for Frontend UI

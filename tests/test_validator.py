@@ -77,6 +77,34 @@ class TestClaimValidator(unittest.TestCase):
         self.assertFalse(is_valid)
         self.assertIn("Must be flagged as an interpretation", reason)
 
+    def test_fabricated_id_in_prose_is_rejected(self):
+        c = StructuredClaim(claim_id="T", agent_role="prosecutor", claim_type="pattern_interpretation",
+                            statement="Funds were then moved via TX-GHOST-404.", transaction_ids=["TX-RING-001"],
+                            is_interpretation=True)
+        ok, reason = self.validator.validate_claim(c)
+        self.assertFalse(ok)
+        self.assertIn("TX-GHOST-404", reason)
+
+    def test_intent_word_inside_an_account_id_is_not_intent(self):
+        c = StructuredClaim(claim_id="T", agent_role="prosecutor", claim_type="temporal_observation",
+                            statement="ACC-MULE-COLLECTOR received funds.", transaction_ids=["TX-RING-001"],
+                            is_interpretation=False)
+        # (account does not exist in this case -> rejected for THAT reason, not for the word 'mule')
+        ok, reason = self.validator.validate_claim(c)
+        self.assertFalse(ok)
+        self.assertIn("does not exist", reason)
+        c2 = StructuredClaim(claim_id="T2", agent_role="prosecutor", claim_type="temporal_observation",
+                             statement="This is a laundering scheme.", transaction_ids=["TX-RING-001"],
+                             is_interpretation=False)
+        ok2, reason2 = self.validator.validate_claim(c2)
+        self.assertFalse(ok2)
+        self.assertIn("interpretation", reason2)
+
+    def test_absence_claim_without_citation_is_allowed(self):
+        c = StructuredClaim(claim_id="T", agent_role="defender", claim_type="gap_observation",
+                            statement="No exculpatory evidence found.", is_interpretation=False)
+        self.assertTrue(self.validator.validate_claim(c)[0])
+
 
 if __name__ == "__main__":
     unittest.main()

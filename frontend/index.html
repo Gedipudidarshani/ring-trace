@@ -208,6 +208,15 @@
                         <span id="unknownsListText">Run investigation to catalog unverified contextual fields.</span>
                     </div>
                 </div>
+
+                <!-- Targeted Evidence Acquisition Requests (TEAR) -->
+                <div class="tear-callout" id="tearCallout">
+                    <span class="callout-icon">📋</span>
+                    <div>
+                        <strong style="color: var(--accent-blue);">Targeted Evidence Acquisition Requests (TEAR):</strong>
+                        <div id="tearListText" style="color: #cbd5e1; margin-top: 4px; line-height: 1.4;">Run investigation to generate discriminating document inquiries.</div>
+                    </div>
+                </div>
             </div>
 
             <!-- Adversarial Investigation Trace -->
@@ -305,8 +314,8 @@
         <div class="modal-card">
             <div class="modal-header">
                 <div>
-                    <h2>📊 Planted-Defect Benchmark & Comparative Evaluation</h2>
-                    <p class="subtext">Controlled 3-arm evaluation: Detector-Only vs. Single-Agent vs. RingTrace</p>
+                    <h2>📊 Measured Benchmark &amp; Comparative Evaluation</h2>
+                    <p class="subtext">Computed live on a labelled suite incl. adversarial cases. Arms are deterministic; "Single-Agent" is an ablation, not a real LLM.</p>
                 </div>
                 <button class="btn-close" onclick="closeBenchmarkModal()">✕</button>
             </div>
@@ -328,13 +337,9 @@
                     </tbody>
                 </table>
 
-                <div class="benchmark-insights">
-                    <h4>Key Comparative Findings:</h4>
-                    <ul>
-                        <li><strong>Planted Defect Rejection:</strong> RingTrace's Deterministic Validator caught 100% of fabricated transaction IDs and impossible timestamps. Baseline LLMs accepted them uncritically.</li>
-                        <li><strong>Confirmation Bias Elimination:</strong> Dedicated Defender read-only tool calls surfaced commercial payroll pretexts on false-positive alerts, preventing wrongful escalation.</li>
-                        <li><strong>Fragility Transparency:</strong> RingTrace is the only system to disclose pivotal transaction dependencies via controlled perturbation tests.</li>
-                    </ul>
+                <div class="benchmark-insights" id="benchmarkInsights">
+                    <h4>How to read this:</h4>
+                    <ul id="benchmarkNotes"><li>Loading…</li></ul>
                 </div>
             </div>
         </div>

@@ -26,6 +26,8 @@ from backend.agents.defender import DefenderAgent
 from backend.agents.reconciler import ReconciliationAgent
 from backend.stress_tests.validator import DeterministicClaimValidator
 from backend.stress_tests.engine import StressTestEngine
+from backend.evidence.evidence_pack import compute_evidence_hash
+from backend.audit import append_event, verify_chain
 
 
 class InvestigationOrchestrator:
@@ -48,7 +50,7 @@ class InvestigationOrchestrator:
             action=action,
             details=details
         )
-        self.audit_events.append(event)
+        append_event(self.audit_events, event)
 
     def run_investigation(self) -> InvestigationRunResult:
         """Executes the complete end-to-end investigation workflow."""
@@ -105,7 +107,7 @@ class InvestigationOrchestrator:
         verified_def = [c for c in verified_claims if c.agent_role == "defender"]
 
         # 6. Stress Test Engine: Run 5 case-level stress tests
-        stress_engine = StressTestEngine(evidence_pack)
+        stress_engine = StressTestEngine(evidence_pack, legitimacy_indicators=defender.legitimacy_indicators)
         stress_results = stress_engine.run_all_stress_tests(verified_pros, verified_def)
         for st in stress_results:
             self._log_audit("stress_engine", f"STRESS_TEST::{st.test_name}", {
@@ -120,7 +122,8 @@ class InvestigationOrchestrator:
             evidence_pack=evidence_pack,
             verified_prosecutor_claims=verified_pros,
             verified_defender_claims=verified_def,
-            stress_tests=stress_results
+            stress_tests=stress_results,
+            legitimacy_indicators=defender.legitimacy_indicators
         )
         summary = reconciler.reconcile()
         self._log_audit("reconciler", "EVIDENCE_RECONCILED", {
@@ -143,14 +146,19 @@ class InvestigationOrchestrator:
             counter_records=summary["counter_records"],
             contradictions=summary["contradictions"],
             missing_context_unknowns=summary["missing_context_unknowns"],
+            targeted_evidence_requests=summary.get("targeted_evidence_requests", []),
             pivotal_dependency=summary["pivotal_dependency"],
             sensitivity_result=summary["sensitivity_result"],
             suggested_workflow_status=summary["suggested_workflow_status"],
             workflow_explanation=summary["workflow_explanation"]
         )
 
+        # Re-verify the sealed evidence and the audit chain before releasing the result.
+        hash_ok = compute_evidence_hash(self.case_id, evidence_pack.transactions) == evidence_pack.provenance_hash
+        self._log_audit("system", "EVIDENCE_HASH_REVERIFIED", {"intact": hash_ok})
         self._log_audit("system", "INVESTIGATION_COMPLETED", {
-            "final_workflow_status": cerp.suggested_workflow_status
+            "final_workflow_status": cerp.suggested_workflow_status,
+            "audit_chain_intact": verify_chain(self.audit_events)
         })
 
         return InvestigationRunResult(

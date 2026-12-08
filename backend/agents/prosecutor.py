@@ -45,7 +45,7 @@ class ProsecutorAgent:
             ))
 
         # Claim 2: Temporal velocity / rapid pass-through observation
-        rapid_patterns = [p for p in patterns if p.pattern_type == "rapid_pass_through"]
+        rapid_patterns = [p for p in patterns if p.pattern_type in ("rapid_pass_through", "aggregate_pass_through")]
         if rapid_patterns:
             rp = rapid_patterns[0]
             claim_idx += 1
@@ -55,13 +55,36 @@ class ProsecutorAgent:
                 claim_type="rapid_pass_through",
                 statement=(
                     f"Intermediary account '{rp.metrics.get('intermediary_account')}' received inflow and forwarded "
-                    f"funds within {rp.metrics.get('transit_delay_hours')} hours with {rp.metrics.get('flow_retention_ratio')*100:.0f}% pass-through ratio."
+                    f"funds within {rp.metrics.get('transit_delay_hours')} hours with {rp.metrics.get('flow_retention_ratio')*100:.0f}% pass-through ratio"
+                    + (f" (aggregated from {rp.metrics['distinct_sources']} sources)." if "distinct_sources" in rp.metrics else ".")
                 ),
                 transaction_ids=rp.involved_transactions,
                 supporting_evidence_ids=[rp.pattern_id],
                 confidence_label="verified",
                 unknowns=["business_nature_of_intermediary"],
                 is_interpretation=False,  # This is a measurable mathematical fact
+                validation_status="pending"
+            ))
+
+        # Claim 2b: Sub-threshold structuring (measurable: amounts vs a reporting threshold)
+        structuring = [p for p in patterns if p.pattern_type == "structuring"]
+        if structuring:
+            sp = structuring[0]
+            claim_idx += 1
+            claims.append(StructuredClaim(
+                claim_id=f"CLM-PROS-{claim_idx:03d}",
+                agent_role="prosecutor",
+                claim_type="structuring_observation",
+                statement=(
+                    f"{sp.metrics['transfer_count']} transfers, each within 10% below the "
+                    f"{sp.metrics['threshold']:,.0f} reporting threshold, reached one account within "
+                    f"{sp.metrics['span_hours']} hours (total {sp.metrics['total_amount']:,.2f})."
+                ),
+                transaction_ids=sp.involved_transactions,
+                supporting_evidence_ids=[sp.pattern_id],
+                confidence_label="verified",
+                unknowns=["originator_relationships", "customer_economic_purpose"],
+                is_interpretation=False,
                 validation_status="pending"
             ))
 

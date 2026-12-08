@@ -282,24 +282,28 @@ def get_all_preset_cases() -> Dict[str, Dict[str, Any]]:
     return {
         "RT-1042": {
             "case_id": "RT-1042",
+            "label": "suspicious",   # ground truth, independent of system output
             "title": "Circular Mule Ring (Rapid Pass-Through)",
             "description": "5-account layering cycle with high transit velocity and a pivotal bridge transaction.",
             "transactions": get_case_mule_ring()
         },
         "RT-2091": {
             "case_id": "RT-2091",
+            "label": "benign",   # ground truth, independent of system output
             "title": "Corporate Payroll Disbursement (False Positive Challenge)",
             "description": "High fan-out disbursement triggering anomaly flags, but explained by recurring salary structures.",
             "transactions": get_case_payroll_false_positive()
         },
         "RT-3015": {
             "case_id": "RT-3015",
+            "label": "suspicious",   # ground truth, independent of system output
             "title": "Smurfing Fan-In Aggregation",
             "description": "Multiple feeder accounts aggregating funds into a collection mule with rapid pass-through exit.",
             "transactions": get_case_smurf_aggregation()
         },
         "RT-4088": {
             "case_id": "RT-4088",
+            "label": "defective",   # ground truth, independent of system output
             "title": "Planted-Defect Data Integrity Benchmark",
             "description": "Contains deliberate retroactive timestamps, non-positive amounts, and unanchored citations.",
             "transactions": get_case_planted_defects()

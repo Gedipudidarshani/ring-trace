@@ -7,10 +7,11 @@ Preserves strict chronological ordering, edge attributes, and path constraints.
 from typing import List, Dict, Any, Tuple, Optional, Set
 from datetime import datetime, timezone
 from collections import defaultdict
-import hashlib
+from functools import lru_cache
 from backend.models.schemas import Transaction, AccountNode, GraphPath
 
 
+@lru_cache(maxsize=65536)
 def parse_iso(ts_str: str) -> datetime:
     """Safely parse ISO timestamp string into a timezone-aware UTC datetime."""
     clean_str = ts_str.replace("Z", "+00:00")
@@ -28,6 +29,10 @@ class TemporalTransactionGraph:
     Time-aware directed graph representing accounts (nodes) and transactions (edges).
     Enforces that valid flows must respect causal time order (t_i <= t_{i+1}).
     """
+
+    # Hard ceilings so enumeration cannot blow up on dense graphs (DFS is exponential).
+    MAX_PATHS = 5000
+    MAX_CYCLES = 500
 
     def __init__(self, transactions: List[Transaction]):
         self.raw_transactions = transactions
@@ -130,6 +135,8 @@ class TemporalTransactionGraph:
             visited_txs: List[Transaction]
         ):
             nonlocal path_counter
+            if path_counter >= self.MAX_PATHS:
+                return
             if len(visited_txs) >= 2:
                 # Valid multi-hop path candidate
                 t_start = parse_iso(visited_txs[0].timestamp)
@@ -205,7 +212,7 @@ class TemporalTransactionGraph:
             visited_txs: List[Transaction]
         ):
             nonlocal cycle_idx
-            if len(visited_txs) > max_hops:
+            if len(visited_txs) > max_hops or cycle_idx >= self.MAX_CYCLES:
                 return
 
             last_time = parse_iso(visited_txs[-1].timestamp) if visited_txs else None
@@ -262,3 +269,160 @@ class TemporalTransactionGraph:
                 unique_cycles.append(c)
 
         return unique_cycles
+
+    def compute_account_retention(self, account_id: str) -> Dict[str, Any]:
+        """
+        Intrinsic Graph Algorithm: Balance & Capital Retention Dynamics.
+
+        Only accounts that BOTH receive and send carry a retention signal. Pure sources
+        (no inflow) and pure sinks (no outflow) say nothing about working capital, so they are
+        classified "endpoint" -- the old code mislabelled every sender-only account as an
+        "operating capital" account (|in-out|/max == 1.0), manufacturing counter-evidence.
+
+        retention = (in - out) / in : the share of received funds that stayed in the account.
+        Outflow exceeding inflow means the account drew on pre-existing balance, not retention.
+        """
+        node = self.nodes.get(account_id)
+        if not node:
+            return {"account_id": account_id, "retention_ratio": 0.0, "classification": "unknown"}
+
+        # Only valid (positive) amounts carry balance information; a corrupted negative record
+        # must not masquerade as retained capital. Data defects are the Provenance test's job.
+        tin = sum(max(self.tx_by_id[t].amount, 0.0) for t in node["transactions_in"])
+        tout = sum(max(self.tx_by_id[t].amount, 0.0) for t in node["transactions_out"])
+        if tin <= 0 or tout <= 0:
+            return {"account_id": account_id, "total_in": tin, "total_out": tout,
+                    "retention_ratio": 0.0, "classification": "endpoint"}
+
+        retention = (tin - tout) / tin
+        if retention > 0.25:
+            classification = "operating_capital_retention"
+        elif abs(retention) <= 0.15:
+            classification = "conduit_pass_through"
+        elif retention < 0:
+            classification = "net_outflow_from_prior_balance"
+        else:
+            classification = "mixed_intermediary"
+
+        return {
+            "account_id": account_id,
+            "total_in": tin,
+            "total_out": tout,
+            "retention_ratio": round(retention, 2),
+            "classification": classification
+        }
+
+    def compute_flow_reciprocity(self, account_a: str, account_b: str) -> Dict[str, Any]:
+        """
+        Intrinsic Graph Algorithm: Flow Reciprocity & Two-Way Commerce.
+        Mule networks are strictly unidirectional (A -> B).
+        Legitimate commercial counterparties often exhibit bidirectional flows (refunds, rebates, trade).
+        """
+        txs_forward = [t for t in self.adjacency[account_a] if t.destination_account == account_b]
+        txs_reverse = [t for t in self.adjacency[account_b] if t.destination_account == account_a]
+
+        vol_forward = sum(t.amount for t in txs_forward)
+        vol_reverse = sum(t.amount for t in txs_reverse)
+        tot_vol = vol_forward + vol_reverse
+
+        reciprocity = (2.0 * min(vol_forward, vol_reverse) / tot_vol) if tot_vol > 0 else 0.0
+
+        return {
+            "account_pair": [account_a, account_b],
+            "forward_volume": vol_forward,
+            "reverse_volume": vol_reverse,
+            "reciprocity_score": round(reciprocity, 2),
+            "is_bidirectional": reciprocity > 0.10
+        }
+
+    def detect_amount_clustering(self, min_count: int = 2) -> List[Dict[str, Any]]:
+        """
+        Intrinsic Graph Algorithm: Exact-Amount Recurrence & Cadence.
+
+        A recurrence only counts when the SAME account is the common counterparty
+        (same payer sending one amount repeatedly = payroll/retainer/EMI, or same payee
+        receiving it). The old code grouped by amount alone, so two unrelated transfers that
+        happened to share a value were reported as "recurring payroll".
+        """
+        groups: Dict[Tuple[str, str, float], List[Transaction]] = defaultdict(list)
+        for tx in self.raw_transactions:
+            groups[("src", tx.source_account, tx.amount)].append(tx)
+            groups[("dst", tx.destination_account, tx.amount)].append(tx)
+
+        results, seen = [], set()
+        for (role, anchor, amt), tx_list in groups.items():
+            if len(tx_list) < min_count:
+                continue
+            key = tuple(sorted(t.transaction_id for t in tx_list))
+            if key in seen:
+                continue
+            seen.add(key)
+            counterparts = {t.destination_account if role == "src" else t.source_account for t in tx_list}
+            times = sorted(parse_iso(t.timestamp) for t in tx_list)
+            span_h = (times[-1] - times[0]).total_seconds() / 3600.0
+            results.append({
+                "amount": amt,
+                "frequency": len(tx_list),
+                "anchor_account": anchor,
+                "anchor_role": "payer" if role == "src" else "payee",
+                "distinct_counterparties": len(counterparts),
+                "span_hours": round(span_h, 2),
+                "transaction_ids": [t.transaction_id for t in tx_list],
+                "involved_accounts": sorted({t.source_account for t in tx_list} | {t.destination_account for t in tx_list}),
+                "earliest_timestamp": min(t.timestamp for t in tx_list),
+                "latest_timestamp": max(t.timestamp for t in tx_list)
+            })
+        return sorted(results, key=lambda x: x["frequency"], reverse=True)
+
+    def find_ordering_anomalies(self, max_gap_hours: float = 72.0) -> List[Dict[str, Any]]:
+        """
+        Flow-of-funds causality check on the RAW data (not on graph-built paths).
+
+        Flags an account that forwards an amount-compatible sum BEFORE the matching inflow
+        arrives, when that inflow is not simply the closing leg of a cycle that started at
+        the outflow. This catches retrocausal timestamps; path-level checks cannot, because
+        paths are constructed in time order and so are chronological by definition.
+        A pre-existing balance is a possible innocent explanation, so findings are reported
+        as anomalies for the analyst, not as proof of corruption.
+        """
+        anomalies = []
+        for acc, node in self.nodes.items():
+            ins = [self.tx_by_id[t] for t in node["transactions_in"]]
+            outs = [self.tx_by_id[t] for t in node["transactions_out"]]
+            for tin in ins:
+                t_in = parse_iso(tin.timestamp)
+                for tout in outs:
+                    t_out = parse_iso(tout.timestamp)
+                    gap_h = (t_in - t_out).total_seconds() / 3600.0
+                    if not (0 < gap_h <= max_gap_hours):
+                        continue
+                    if tin.amount <= 0 or not (0.7 <= tout.amount / tin.amount <= 1.3):
+                        continue
+                    if self._reaches(tout, tin):
+                        continue  # cycle closure: the inflow is downstream of that outflow
+                    anomalies.append({
+                        "account": acc,
+                        "outflow_tx": tout.transaction_id,
+                        "inflow_tx": tin.transaction_id,
+                        "outflow_time": tout.timestamp,
+                        "inflow_time": tin.timestamp,
+                        "gap_hours": round(gap_h, 2),
+                        "detail": (f"'{acc}' forwarded {tout.amount:,.0f} at {tout.timestamp} but the "
+                                   f"matching inflow {tin.transaction_id} is dated {gap_h:.1f}h later.")
+                    })
+        return anomalies
+
+    def _reaches(self, start_tx: Transaction, target_tx: Transaction) -> bool:
+        """True if `target_tx` is reachable from `start_tx` along a time-respecting chain."""
+        frontier = [(start_tx.destination_account, parse_iso(start_tx.timestamp))]
+        seen_tx = {start_tx.transaction_id}
+        while frontier:
+            acc, t = frontier.pop()
+            for nxt in self.adjacency.get(acc, []):
+                if nxt.transaction_id in seen_tx or parse_iso(nxt.timestamp) < t:
+                    continue
+                if nxt.transaction_id == target_tx.transaction_id:
+                    return True
+                seen_tx.add(nxt.transaction_id)
+                frontier.append((nxt.destination_account, parse_iso(nxt.timestamp)))
+        return False
