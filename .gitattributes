@@ -1,0 +1,3 @@
+data/benchmark/*.json text eol=lf
+data/benchmark/*.sha256 text eol=lf
+results/*.json text eol=lf

@@ -1,0 +1,2 @@
+# Optional: LLM analysts (advisory). Needs ANTHROPIC_API_KEY. RINGTRACE_OFFLINE=1 disables model calls entirely.
+anthropic>=0.40

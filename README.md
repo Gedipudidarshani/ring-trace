@@ -147,6 +147,32 @@ rejected, 0/254 genuine claims on clean cases falsely rejected. This tests the v
 - **Synthetic data, authored by the same team as the detectors.** Re-seeding only re-samples the same generators; it does
   not test generalisation. Real-world AML performance is unmeasured.
 
+## 🔬 Held-out benchmark and LLM analysts (new)
+
+**Held-out benchmark v1** (`data/benchmark/heldout_v1.json`, 31 hand-written cases, [full report](docs/HELDOUT_V1.md)).
+Frozen with a SHA-256 and committed **before any evaluation code existed**; run once; failures published; the runner refuses
+to run if the file changes.
+
+| | Detector-only | RingTrace |
+|---|---|---|
+| Overall decision accuracy | 16/31 | **22/31** (71%; 95% CI 53-84%) |
+| Suspicious cases escalated | 12/12 | **5/12** (42%; CI 19-68%) |
+| Benign cases not escalated | 4/15 | **13/15** |
+| Corrupt cases withheld | 0/4 | **4/4** |
+| Suspicious silently closed | 0/12 | 0/12 |
+
+**Read this honestly.** The in-house suite above (written alongside the detectors) reported 81% recall; on cases written
+and frozen first, recall is **42%**. Five of the seven misses come from one design flaw the in-house suite hid: the
+leave-one-out "fragility" rule treats a genuine 3-hop structure as weak because removing any one of its three transactions
+collapses it. The misses become `REQUEST_MORE_INFORMATION` (still surfaced), never a silent closure. Caveat: the cases and
+labels were written by an AI assistant, not reviewed by a human AML analyst.
+
+**LLM analysts are advisory** (`POST /api/cases/{id}/investigate?llm=true`, needs `ANTHROPIC_API_KEY`). Their claims pass the
+deterministic validator plus stricter rules (no fabricated identifiers, no recommendations) and are returned in `llm_claims`,
+**separate from anything the recommendation reads**; a test runs every preset and held-out case against a deliberately hostile
+scripted model and asserts the output is identical. Any model error fails closed; `RINGTRACE_OFFLINE=1` disables model calls.
+**Real-model claim quality is NOT MEASURED** (no key was available): run `python scripts/llm_claim_audit.py` to measure it.
+
 ## 📚 Docs
 [Architecture and decision rules](docs/ARCHITECTURE.md) · [Worked examples, generated from real runs](docs/WORKED_EXAMPLE.md) · [Contributing](CONTRIBUTING.md)
 
