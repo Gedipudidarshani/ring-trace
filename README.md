@@ -77,6 +77,21 @@ Synthetic Transactions / Alert Subgraph
 
 ---
 
+## 🖼️ Screenshots
+
+Captured from the running app on the **synthetic** preset cases (`scripts/` is not needed: just `python run_demo.py`). Each recommendation is produced by the code, not mocked.
+
+| Case | Recommendation | Screenshot |
+| :--- | :--- | :--- |
+| RT-1042 circular mule ring | `ESCALATE_FOR_HUMAN_REVIEW`: the alert survives removal of any single transaction | ![mule ring](docs/img/mule-ring.png) |
+| RT-2091 corporate payroll | `CLOSURE_REVIEW`: four legitimacy indicators, contingent on the requested documents | ![payroll](docs/img/payroll-closure.png) |
+| RT-3015 smurfing | `ESCALATE_FOR_HUMAN_REVIEW`: structuring plus aggregate pass-through | ![smurfing](docs/img/smurfing.png) |
+| RT-4088 corrupt records | `INSUFFICIENT_EVIDENCE`: a retrocausal timestamp and a negative amount are caught | ![corrupt records](docs/img/corrupt-records.png) |
+
+The **Baseline Benchmark** panel (measured live, with the known misses listed) :
+
+![benchmark](docs/img/benchmark.png)
+
 ## 🚀 Quickstart
 
 ### Prerequisites
