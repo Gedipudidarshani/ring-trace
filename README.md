@@ -1,5 +1,7 @@
 # RingTrace: Evidence-Grounded Financial Crime Investigation with Adversarial Case Stress-Testing
 
+[![CI](https://github.com/Gedipudidarshani/ring-trace/actions/workflows/ci.yml/badge.svg)](https://github.com/Gedipudidarshani/ring-trace/actions/workflows/ci.yml)
+
 **Trace the flow. Challenge the hypothesis. Verify the evidence.**
 
 RingTrace is a post-alert financial crime investigation and decision-support system. It transforms raw alerts and transaction networks into structured, evidence-tested investigation files before human compliance review.
@@ -156,3 +158,10 @@ rejected, 0/254 genuine claims on clean cases falsely rejected. This tests the v
 ## 👥 Team Twilight (K! Hacks 4.0)
 - Track: Agentic AI / FinTech
 - Institution: Saveetha Engineering College
+- Team members and roles: [FILL: member names and what each person built]
+- My contribution: [FILL: exactly which parts you implemented]
+
+## 📎 Notes on the submission deck
+`docs/RingTrace_K!_Hacks_4.0_Submission.pptx` (and any newer deck) was written **before the v1.1 audit**. Its benchmark slide
+and its description of the agents as "LLM agents" are superseded: the agents here are deterministic and rule-based, and the
+only authoritative results are those returned by `GET /api/benchmark/run`. See [CONTRIBUTING.md](CONTRIBUTING.md).
