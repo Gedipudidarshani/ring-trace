@@ -14,6 +14,10 @@ python -m unittest discover tests -v
 3. Ground-truth labels in `backend/data/generator.py` are fixed at generation time and must not depend on system output.
 4. The validator and stress tests are deterministic and must stay free of any model call.
 
+## Held-out cases are append-only
+`data/benchmark/heldout_v1.json` is frozen (SHA-256 checked by `scripts/run_heldout.py` and a test). Never edit it or tune
+detectors against it; after changing detectors, write **heldout_v2** first, commit it, then run it.
+
 ## AI-assisted development
 The v1.1 audit (commit `c12e5fe`: honest benchmark, detector and validator fixes, tamper-evident audit trail) was done with
 an AI coding assistant (Claude Code) and is credited in the commit trailer. Earlier history may also include AI assistance:

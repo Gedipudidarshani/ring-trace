@@ -191,17 +191,29 @@ def get_case_graph(case_id: str):
 
 
 @app.post("/api/cases/{case_id}/investigate")
-def run_investigation(case_id: str):
+def run_investigation(case_id: str, llm: bool = False):
     """
     Executes the bounded adversarial investigation workflow:
     Planner -> Prosecutor -> Defender -> Validator -> Stress Engine -> Reconciler -> CERP.
+
+    `llm=true` adds ADVISORY LLM analysts (needs ANTHROPIC_API_KEY and `pip install -r requirements-llm.txt`). Their
+    validated claims appear in `llm_claims` and never change the recommendation. RINGTRACE_OFFLINE=1 disables them entirely.
     """
     if case_id not in CASE_DATABASE:
         raise HTTPException(status_code=404, detail="Case not found.")
 
+    client, unavailable = None, False
+    if llm:
+        from backend.llm.client import AnthropicClient
+        try:
+            client = AnthropicClient()
+        except Exception:
+            unavailable = True
     txs = CASE_DATABASE[case_id]["transactions"]
-    orchestrator = InvestigationOrchestrator(case_id, txs)
+    orchestrator = InvestigationOrchestrator(case_id, txs, llm_client=client)
     result = orchestrator.run_investigation()
+    if unavailable:
+        result.llm_status = "unavailable"
     
     # Store result in memory
     INVESTIGATION_RESULTS[case_id] = result

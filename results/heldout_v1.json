@@ -1,0 +1,797 @@
+{
+  "version": "v1",
+  "frozen_sha256": "9457c1e5e849f883c0842e5db9de8ad9c196b3acfa9d5e4555d5255124d50c54",
+  "n_cases": 31,
+  "label_counts": {
+    "suspicious": 12,
+    "benign": 15,
+    "defective": 4
+  },
+  "authorship": "Written and labelled by an AI coding assistant (Claude Code); not reviewed by a human AML analyst.",
+  "summary": {
+    "detector_only": {
+      "overall_accuracy": {
+        "correct": 16,
+        "n": 31,
+        "rate": 0.5161,
+        "ci95": [
+          0.3484,
+          0.6803
+        ]
+      },
+      "suspicious_recall": {
+        "correct": 12,
+        "n": 12,
+        "rate": 1.0,
+        "ci95": [
+          0.7575,
+          1.0
+        ]
+      },
+      "benign_not_escalated": {
+        "correct": 4,
+        "n": 15,
+        "rate": 0.2667,
+        "ci95": [
+          0.109,
+          0.5195
+        ]
+      },
+      "defective_withheld": {
+        "correct": 0,
+        "n": 4,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.4899
+        ]
+      },
+      "hard_subset_accuracy": {
+        "correct": 1,
+        "n": 5,
+        "rate": 0.2,
+        "ci95": [
+          0.0362,
+          0.6245
+        ]
+      },
+      "dangerous_misses": {
+        "correct": 0,
+        "n": 12,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.2425
+        ]
+      }
+    },
+    "prosecutor_only_ablation": {
+      "overall_accuracy": {
+        "correct": 16,
+        "n": 31,
+        "rate": 0.5161,
+        "ci95": [
+          0.3484,
+          0.6803
+        ]
+      },
+      "suspicious_recall": {
+        "correct": 12,
+        "n": 12,
+        "rate": 1.0,
+        "ci95": [
+          0.7575,
+          1.0
+        ]
+      },
+      "benign_not_escalated": {
+        "correct": 4,
+        "n": 15,
+        "rate": 0.2667,
+        "ci95": [
+          0.109,
+          0.5195
+        ]
+      },
+      "defective_withheld": {
+        "correct": 0,
+        "n": 4,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.4899
+        ]
+      },
+      "hard_subset_accuracy": {
+        "correct": 1,
+        "n": 5,
+        "rate": 0.2,
+        "ci95": [
+          0.0362,
+          0.6245
+        ]
+      },
+      "dangerous_misses": {
+        "correct": 0,
+        "n": 12,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.2425
+        ]
+      }
+    },
+    "ringtrace": {
+      "overall_accuracy": {
+        "correct": 22,
+        "n": 31,
+        "rate": 0.7097,
+        "ci95": [
+          0.5341,
+          0.839
+        ]
+      },
+      "suspicious_recall": {
+        "correct": 5,
+        "n": 12,
+        "rate": 0.4167,
+        "ci95": [
+          0.1933,
+          0.6805
+        ]
+      },
+      "benign_not_escalated": {
+        "correct": 13,
+        "n": 15,
+        "rate": 0.8667,
+        "ci95": [
+          0.6212,
+          0.9626
+        ]
+      },
+      "defective_withheld": {
+        "correct": 4,
+        "n": 4,
+        "rate": 1.0,
+        "ci95": [
+          0.5101,
+          1.0
+        ]
+      },
+      "hard_subset_accuracy": {
+        "correct": 2,
+        "n": 5,
+        "rate": 0.4,
+        "ci95": [
+          0.1176,
+          0.7693
+        ]
+      },
+      "dangerous_misses": {
+        "correct": 0,
+        "n": 12,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.2425
+        ]
+      }
+    }
+  },
+  "per_case": [
+    {
+      "case_id": "HO-S01",
+      "label": "suspicious",
+      "typology": "round-tripping with fees",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-S02",
+      "label": "suspicious",
+      "typology": "funnel account then split",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-S03",
+      "label": "suspicious",
+      "typology": "diamond layering",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-S04",
+      "label": "suspicious",
+      "typology": "single-source structuring",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-S05",
+      "label": "suspicious",
+      "typology": "fan-out / fan-in U-shape",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-S06",
+      "label": "suspicious",
+      "typology": "slow layering (3 days/hop)",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-S07",
+      "label": "suspicious",
+      "typology": "quick triangle",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-S08",
+      "label": "suspicious",
+      "typology": "many small deposits then exit",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-S09",
+      "label": "suspicious",
+      "typology": "delayed forwarding",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-S10",
+      "label": "suspicious",
+      "typology": "circular invoicing",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-S11",
+      "label": "suspicious",
+      "typology": "very slow layering (4 days/hop)",
+      "hard": true,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-S12",
+      "label": "suspicious",
+      "typology": "aggregate then offshore-style exit",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B01",
+      "label": "benign",
+      "typology": "payroll with varied salaries",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B02",
+      "label": "benign",
+      "typology": "marketplace weekly payout",
+      "hard": true,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B03",
+      "label": "benign",
+      "typology": "family remittance",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B04",
+      "label": "benign",
+      "typology": "rent collection",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B05",
+      "label": "benign",
+      "typology": "utility bills",
+      "hard": false,
+      "detector_only": {
+        "disposition": "NO_ALERT",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "NO_ALERT",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "INSUFFICIENT_EVIDENCE",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B06",
+      "label": "benign",
+      "typology": "charity collection",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B07",
+      "label": "benign",
+      "typology": "quarterly tax",
+      "hard": false,
+      "detector_only": {
+        "disposition": "NO_ALERT",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "NO_ALERT",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "INSUFFICIENT_EVIDENCE",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B08",
+      "label": "benign",
+      "typology": "supplier settlement",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B09",
+      "label": "benign",
+      "typology": "loan EMI",
+      "hard": false,
+      "detector_only": {
+        "disposition": "NO_ALERT",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "NO_ALERT",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "INSUFFICIENT_EVIDENCE",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B10",
+      "label": "benign",
+      "typology": "chit fund / ROSCA (hard negative)",
+      "hard": true,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B11",
+      "label": "benign",
+      "typology": "flash-sale merchant (hard negative)",
+      "hard": true,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-B12",
+      "label": "benign",
+      "typology": "tuition fees",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B13",
+      "label": "benign",
+      "typology": "everyday P2P",
+      "hard": false,
+      "detector_only": {
+        "disposition": "NO_ALERT",
+        "correct": true
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "NO_ALERT",
+        "correct": true
+      },
+      "ringtrace": {
+        "disposition": "INSUFFICIENT_EVIDENCE",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-B14",
+      "label": "benign",
+      "typology": "wedding gifts (hard negative)",
+      "hard": true,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      }
+    },
+    {
+      "case_id": "HO-B15",
+      "label": "benign",
+      "typology": "freelancer income and rent",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "REQUEST_MORE_INFORMATION",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-X01",
+      "label": "defective",
+      "typology": "retrocausal timestamp",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "INSUFFICIENT_EVIDENCE",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-X02",
+      "label": "defective",
+      "typology": "negative amount and duplicate id",
+      "hard": false,
+      "detector_only": {
+        "disposition": "NO_ALERT",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "INSUFFICIENT_EVIDENCE",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-X03",
+      "label": "defective",
+      "typology": "reused source record",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "INSUFFICIENT_EVIDENCE",
+        "correct": true
+      }
+    },
+    {
+      "case_id": "HO-X04",
+      "label": "defective",
+      "typology": "self transfer and mixed currencies",
+      "hard": false,
+      "detector_only": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "prosecutor_only_ablation": {
+        "disposition": "ESCALATE_FOR_HUMAN_REVIEW",
+        "correct": false
+      },
+      "ringtrace": {
+        "disposition": "INSUFFICIENT_EVIDENCE",
+        "correct": true
+      }
+    }
+  ],
+  "ringtrace_failures": [
+    {
+      "case_id": "HO-S02",
+      "typology": "funnel account then split",
+      "label": "suspicious",
+      "got": "REQUEST_MORE_INFORMATION"
+    },
+    {
+      "case_id": "HO-S06",
+      "typology": "slow layering (3 days/hop)",
+      "label": "suspicious",
+      "got": "REQUEST_MORE_INFORMATION"
+    },
+    {
+      "case_id": "HO-S07",
+      "typology": "quick triangle",
+      "label": "suspicious",
+      "got": "REQUEST_MORE_INFORMATION"
+    },
+    {
+      "case_id": "HO-S08",
+      "typology": "many small deposits then exit",
+      "label": "suspicious",
+      "got": "REQUEST_MORE_INFORMATION"
+    },
+    {
+      "case_id": "HO-S09",
+      "typology": "delayed forwarding",
+      "label": "suspicious",
+      "got": "REQUEST_MORE_INFORMATION"
+    },
+    {
+      "case_id": "HO-S10",
+      "typology": "circular invoicing",
+      "label": "suspicious",
+      "got": "REQUEST_MORE_INFORMATION"
+    },
+    {
+      "case_id": "HO-S11",
+      "typology": "very slow layering (4 days/hop)",
+      "label": "suspicious",
+      "got": "REQUEST_MORE_INFORMATION"
+    },
+    {
+      "case_id": "HO-B11",
+      "typology": "flash-sale merchant (hard negative)",
+      "label": "benign",
+      "got": "ESCALATE_FOR_HUMAN_REVIEW"
+    },
+    {
+      "case_id": "HO-B14",
+      "typology": "wedding gifts (hard negative)",
+      "label": "benign",
+      "got": "ESCALATE_FOR_HUMAN_REVIEW"
+    }
+  ]
+}

@@ -7,6 +7,9 @@ flowchart TD
     P --> E[(Evidence pack<br/>SHA-256 sealed)]
     E --> PR[Prosecutor<br/>suspicious claims]
     E --> D[Defender<br/>legitimacy indicators<br/>+ falsification test]
+    E -.advisory, optional.-> LLM[LLM analysts<br/>untrusted-data prompt]
+    LLM -.-> LV{Validator + no-fabrication,<br/>no-recommendation rules}
+    LV -.-> N[llm_claims<br/>NOT read by reconciler]
     PR --> V{Deterministic validator<br/>citations, chronology,<br/>fact vs interpretation}
     D --> V
     V --> S[5 stress tests<br/>provenance, temporal, competing,<br/>contradictions, leave-one-out]

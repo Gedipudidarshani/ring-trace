@@ -108,6 +108,7 @@ class StructuredClaim(BaseModel):
     validation_status: str = "pending"  # pending, verified, rejected, flagged
     rejection_reason: Optional[str] = None
     validation_notes: Optional[str] = None
+    origin: str = "rules"  # "rules" (deterministic agents) or "llm" (advisory; never affects the recommendation)
 
 
 class ToolCallRecord(BaseModel):
@@ -196,3 +197,6 @@ class InvestigationRunResult(BaseModel):
     reconciler_summary: Dict[str, Any]
     cerp: CERPReport
     audit_events: List[AuditEvent]
+    llm_claims: List[StructuredClaim] = Field(default_factory=list)   # validated, advisory only
+    llm_rejected_claims: List[StructuredClaim] = Field(default_factory=list)
+    llm_status: str = "disabled"  # disabled | ok | failed

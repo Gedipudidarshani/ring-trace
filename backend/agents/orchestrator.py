@@ -26,6 +26,8 @@ from backend.agents.defender import DefenderAgent
 from backend.agents.reconciler import ReconciliationAgent
 from backend.stress_tests.validator import DeterministicClaimValidator
 from backend.stress_tests.engine import StressTestEngine
+from backend.llm.client import offline
+from backend.agents.llm_agents import propose_and_validate
 from backend.evidence.evidence_pack import compute_evidence_hash
 from backend.audit import append_event, verify_chain
 
@@ -36,9 +38,11 @@ class InvestigationOrchestrator:
     Guarantees deterministic stopping, budget enforcement, and transparent auditing.
     """
 
-    def __init__(self, case_id: str, transactions: List[Transaction]):
+    def __init__(self, case_id: str, transactions: List[Transaction], llm_client=None):
+        """`llm_client` is optional and ADVISORY: its claims never reach the reconciler. None = fully offline."""
         self.case_id = case_id
         self.transactions = transactions
+        self.llm_client = llm_client
         self.audit_events: List[AuditEvent] = []
 
     def _log_audit(self, actor: str, action: str, details: Dict[str, Any]):
@@ -102,6 +106,19 @@ class InvestigationOrchestrator:
                 for c in rejected_claims
             ]
         })
+
+        # 5b. Optional LLM analysts (advisory). Validated separately; the reconciler below never receives them.
+        llm_claims, llm_rejected, llm_status = [], [], "disabled"
+        if self.llm_client is not None and offline():
+            self._log_audit("llm_agents", "LLM_SKIPPED_OFFLINE", {"reason": "RINGTRACE_OFFLINE is set"})
+        elif self.llm_client is not None:
+            out = propose_and_validate(self.llm_client, evidence_pack)
+            llm_status = out.status
+            llm_claims, llm_rejected = out.accepted, out.rejected
+            self._log_audit("llm_agents", "LLM_CLAIMS_VALIDATED" if out.status == "ok" else "LLM_AGENT_FAILED", {
+                "proposed": out.proposed, "accepted": len(out.accepted), "rejected": len(out.rejected),
+                "malformed": out.malformed, "error": out.error,
+                "rejections": [{"claim_id": c.claim_id, "reason": c.rejection_reason} for c in out.rejected]})
 
         verified_pros = [c for c in verified_claims if c.agent_role == "prosecutor"]
         verified_def = [c for c in verified_claims if c.agent_role == "defender"]
@@ -172,5 +189,8 @@ class InvestigationOrchestrator:
             rejected_claims=rejected_claims,
             reconciler_summary=summary,
             cerp=cerp,
-            audit_events=self.audit_events
+            audit_events=self.audit_events,
+            llm_claims=llm_claims,
+            llm_rejected_claims=llm_rejected,
+            llm_status=llm_status
         )
