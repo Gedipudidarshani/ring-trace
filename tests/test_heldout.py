@@ -15,8 +15,9 @@ BENCH = ROOT / "data" / "benchmark"
 
 class TestHeldout(unittest.TestCase):
     def test_cases_match_the_frozen_hash(self):
+        from run_heldout import canonical_sha256
         expected = (BENCH / "heldout_v1.sha256").read_text().split()[0]
-        self.assertEqual(hashlib.sha256((BENCH / "heldout_v1.json").read_bytes()).hexdigest(), expected,
+        self.assertEqual(canonical_sha256(BENCH / "heldout_v1.json"), expected,
                          "heldout_v1.json was edited after freezing; write heldout_v2 instead")
 
     def test_case_file_is_well_formed(self):

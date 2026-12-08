@@ -236,5 +236,6 @@ doc = {"version": "heldout_v1", "n_cases": len(cases),
        "protocol": "Frozen before the first run; see build_heldout_v1.py. Do not edit or tune against; write heldout_v2 instead.",
        "authorship": "Written and labelled by an AI coding assistant (Claude Code); not reviewed by a human AML analyst.",
        "cases": [x.out() for x in cases]}
-OUT.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+OUT.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="
+")
 print(f"wrote {OUT.name}: {len(cases)} cases")

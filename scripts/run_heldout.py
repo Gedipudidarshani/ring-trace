@@ -35,10 +35,16 @@ def cell(k: int, n: int):
     return {"correct": k, "n": n, "rate": round(k / n, 4) if n else None, "ci95": wilson(k, n)}
 
 
+def canonical_sha256(path: Path) -> str:
+    """SHA-256 over LF-normalised bytes, so the freeze does not depend on the platform's line endings (git may check files
+    out with CRLF on Windows)."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def verify_frozen(version: str, data_dir: Path) -> bytes:
     data = (data_dir / f"heldout_{version}.json").read_bytes()
     expected = (data_dir / f"heldout_{version}.sha256").read_text().split()[0]
-    actual = hashlib.sha256(data).hexdigest()
+    actual = canonical_sha256(data_dir / f"heldout_{version}.json")
     if actual != expected:
         sys.exit(f"REFUSING TO RUN: heldout_{version}.json does not match its frozen SHA-256.\n"
                  f"  frozen {expected}\n  actual {actual}\nWrite a new version instead of editing a frozen one.")
@@ -84,7 +90,7 @@ def main() -> int:
             "dangerous_misses": cell(t["dangerous"], t["suspicious_n"]),
         }
     result = {
-        "version": args.version, "frozen_sha256": hashlib.sha256((data_dir / f"heldout_{args.version}.json").read_bytes()).hexdigest(),
+        "version": args.version, "frozen_sha256": canonical_sha256(data_dir / f"heldout_{args.version}.json"),
         "n_cases": n, "label_counts": dict(Counter(c["label"] for c in doc["cases"])),
         "authorship": doc["authorship"], "summary": summary, "per_case": per_case,
         "ringtrace_failures": [{"case_id": r["case_id"], "typology": r["typology"], "label": r["label"],
