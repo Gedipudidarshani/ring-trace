@@ -132,6 +132,9 @@ rejected, 0/254 genuine claims on clean cases falsely rejected. This tests the v
 - **Synthetic data, authored by the same team as the detectors.** Re-seeding only re-samples the same generators; it does
   not test generalisation. Real-world AML performance is unmeasured.
 
+## 📚 Docs
+[Architecture and decision rules](docs/ARCHITECTURE.md) · [Worked examples, generated from real runs](docs/WORKED_EXAMPLE.md) · [Contributing](CONTRIBUTING.md)
+
 ## ⚠️ Known Limitations
 | Weakness | Evidence | Why it remains |
 | :--- | :--- | :--- |
